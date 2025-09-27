@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Family Data Management</title>
+  <style>
+    :root {
+      --primary: #4f46e5;
+      --bg: #f5f7ff;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh; display: flex; justify-content: center; align-items: flex-start;
+      padding: 2rem;
+    }
+    h1 { text-align: center; margin: 0 0 1.5rem; }
+    form {
+      background: #fff; width: 100%; max-width: 840px;
+      padding: 2rem 2.5rem; border-radius: 1.5rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.1);
+    }
+    label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
+    input[type="text"], input[type="date"], input[type="number"], input[type="file"] {
+      width: 100%; padding: 0.55rem 0.75rem; font-size: 1rem;
+      border: 1px solid #cbd5e1; border-radius: 0.5rem; outline: none; transition: border-color 0.2s;
+    }
+    input:focus { border-color: var(--primary); }
+
+    .row { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 0.75rem; align-items: end; background: #f8f9ff; padding: 1rem; border-radius: 0.75rem; margin-bottom: 0.75rem; }
+    .row.removed { opacity: 0.6; }
+
+    button { cursor: pointer; border: none; font-size: 0.95rem; font-weight: 600; border-radius: 0.5rem; padding: 0.65rem 1rem; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: transparent; color: var(--primary); border: 2px solid var(--primary); }
+    .btn-small { font-size: 0.8rem; padding: 0.4rem 0.8rem; }
+
+    #membersContainer { margin-bottom: 1rem; }
+    #submitMsg { text-align: center; font-size: 0.95rem; margin-top: 1rem; }
+    #submitMsg.success { color: #16a34a; }
+    #submitMsg.error { color: #dc2626; }
+  </style>
+</head>
+<body>
+  <form id="familyForm">
+    <h1>Family Data Management</h1>
+
+    <!-- Family Card Upload -->
+    <div style="margin-bottom:1rem;">
+      <label for="familyCard">Upload Family Card (Image / PDF)</label>
+      <input type="file" id="familyCard" accept="image/*,.pdf" required />
+    </div>
+
+    <!-- Number of Members -->
+    <div style="margin-bottom:1rem;">
+      <label for="memberCount">Total Members in Family</label>
+      <input type="number" id="memberCount" min="1" max="20" value="1" />
+    </div>
+
+    <!-- Members Container -->
+    <div id="membersContainer"></div>
+
+    <button type="button" class="btn-outline" id="addMemberBtn">+ Add New Born Member</button>
+
+    <button type="submit" class="btn-primary" style="margin-top:1.5rem;width:100%;">Submit Changes</button>
+    <p id="submitMsg"></p>
+  </form>
+
+  <template id="memberTemplate">
+    <div class="row">
+      <div>
+        <label>Name</label>
+        <input type="text" class="member-name" placeholder="Full name" required />
+      </div>
+      <div>
+        <label>Date of Birth</label>
+        <input type="date" class="member-dob" required />
+      </div>
+      <div>
+        <label>Passport Photo</label>
+        <input type="file" class="member-photo" accept="image/*" required />
+      </div>
+      <div style="display:flex;gap:0.25rem;">
+        <button type="button" class="btn-outline btn-small removeBtn">Remove</button>
+      </div>
+      <!-- Certificate upload will be injected here dynamically if needed -->
+    </div>
+  </template>
+
+  <script>
+    const memberCountInput = document.getElementById('memberCount');
+    const membersContainer = document.getElementById('membersContainer');
+    const memberTemplate   = document.getElementById('memberTemplate');
+    const addMemberBtn     = document.getElementById('addMemberBtn');
+    const familyForm       = document.getElementById('familyForm');
+    const submitMsg        = document.getElementById('submitMsg');
+
+    // Helper to create a member row element (type: 'existing' | 'new')
+    function createMemberRow(type = 'existing') {
+      const clone = memberTemplate.content.firstElementChild.cloneNode(true);
+
+      if (type === 'new') {
+        // Inject birth certificate upload field
+        const certDiv = document.createElement('div');
+        certDiv.innerHTML = `<label>Birth Certificate</label><input type="file" class="member-birth" accept="image/*,.pdf" required />`;
+        clone.insertBefore(certDiv, clone.querySelector('.removeBtn').parentElement);
+      }
+
+      const removeBtn = clone.querySelector('.removeBtn');
+      removeBtn.addEventListener('click', () => markAsRemoved(clone));
+      return clone;
+    }
+
+    // Mark a member row as removed; require death certificate upload
+    function markAsRemoved(row) {
+      if (row.classList.contains('removed')) return; // already removed
+      row.classList.add('removed');
+
+      const certDiv = document.createElement('div');
+      certDiv.innerHTML = `<label>Death Certificate</label><input type="file" class="member-death" accept="image/*,.pdf" required />`;
+      row.appendChild(certDiv);
+
+      // Disable name/dob/photo inputs so they don't count toward validation
+      row.querySelectorAll('input').forEach(inp => { if (!inp.classList.contains('member-death')) inp.disabled = true; });
+    }
+
+    // Render initial rows based on member count
+    function renderRows(count) {
+      membersContainer.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        membersContainer.appendChild(createMemberRow());
+      }
+    }
+
+    // On count change, adjust rows
+    memberCountInput.addEventListener('input', () => {
+      const target = parseInt(memberCountInput.value || '0', 10);
+      const current = membersContainer.children.length;
+      if (target > current) {
+        for (let i = current; i < target; i++) membersContainer.appendChild(createMemberRow());
+      } else if (target < current) {
+        for (let i = current - 1; i >= target; i--) membersContainer.removeChild(membersContainer.lastElementChild);
+      }
+    });
+
+    // Initial one row
+    renderRows(parseInt(memberCountInput.value, 10));
+
+    // Add newborn row
+    addMemberBtn.addEventListener('click', () => {
+      membersContainer.appendChild(createMemberRow('new'));
+      memberCountInput.value = membersContainer.children.length;
+    });
+
+    // Simple form submission demo
+    familyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      submitMsg.textContent = '';
+
+      const totalRows = membersContainer.children.length;
+      if (totalRows === 0) {
+        submitMsg.textContent = 'Please add at least one family member.';
+        submitMsg.className = 'error';
+        return;
+      }
+
+      // Validate all required file inputs (simplistic)
+      const allInputs = familyForm.querySelectorAll('input[required]:not(:disabled)');
+      for (const inp of allInputs) {
+        if (!inp.value) {
+          submitMsg.textContent = 'Please complete all required fields.';
+          submitMsg.className = 'error';
+          return;
+        }
+      }
+
+      // In real implementation, gather data into FormData and POST to server
+      submitMsg.textContent = 'Data submitted successfully!';
+      submitMsg.className = 'success';
+      familyForm.reset();
+      membersContainer.innerHTML = '';
+      renderRows(1);
+    });
+  </script>
+</body>
+</html>
